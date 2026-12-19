@@ -8,7 +8,9 @@ import {
   RefreshCw,
   ScrollText,
   Terminal,
+  Upload,
   Wrench,
+  X,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -67,6 +69,20 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
     activeInstance?.flags.customParams ?? {},
   );
   const timerRef = useRef<number | null>(null);
+  const logBoxRef = useRef<HTMLDivElement>(null);
+  const stickToBottomRef = useRef(true);
+
+  // 日志更新时智能跟随：用户上翻查看历史则不强制跳底
+  useEffect(() => {
+    const el = logBoxRef.current;
+    if (el && stickToBottomRef.current) el.scrollTop = el.scrollHeight;
+  }, [logs]);
+
+  const handleLogScroll = () => {
+    const el = logBoxRef.current;
+    if (!el) return;
+    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+  };
 
   // 自定义参数同步到实例
   const syncParams = useCallback((next: Record<string, string>) => {
@@ -164,9 +180,9 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <Wrench className="size-6 text-primary" /> 开发者设置
+          <Wrench className="size-6 shrink-0 text-primary" /> 开发者设置
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-sm leading-6 text-muted-foreground">
           运行时调试、CraftAPI 调用、诊断与实例配置管理。
           {gameRunning ? <span className="text-primary"> 游戏运行中。</span> : <span className="text-amber-500"> 游戏未运行，需先启动实例。</span>}
         </p>
@@ -175,24 +191,27 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
       {/* 运行时状态监控 */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <CardTitle className="flex items-center gap-2 text-base">
-                <Activity className="size-4 text-primary" /> 运行时状态
+                <Activity className="size-4 shrink-0 text-primary" /> 运行时状态
               </CardTitle>
               <CardDescription>实时采集游戏内玩家、世界与性能数据</CardDescription>
             </div>
-            <div className="flex gap-2">
+            <div className="flex w-full shrink-0 gap-2 sm:w-auto">
               <Button
                 variant={polling ? 'secondary' : 'outline'}
+                className="h-10 flex-1 sm:h-8 sm:flex-none"
                 size="sm"
                 onClick={() => setPolling((p) => !p)}
                 disabled={!gameRunning}
+                aria-pressed={polling}
               >
                 {polling ? '停止监控' : '开始监控'}
               </Button>
               <Button
                 variant="outline"
+                className="h-10 flex-1 sm:h-8 sm:flex-none"
                 size="sm"
                 onClick={() => void (async () => {
                   const r = await getStatus(gameFrameRef.current);
@@ -207,7 +226,7 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
         </CardHeader>
         <CardContent>
           {!status ? (
-            <p className="text-sm text-muted-foreground">点击"开始监控"或"刷新"获取状态。</p>
+            <p className="text-sm text-muted-foreground">点击“开始监控”或“刷新”获取状态。</p>
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               <StatusCell label="玩家坐标" value={status.player ? `${status.player.x.toFixed(1)}, ${status.player.y.toFixed(1)}, ${status.player.z.toFixed(1)}` : '—'} />
@@ -227,7 +246,7 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <Terminal className="size-4 text-primary" /> CraftAPI 调用
+            <Terminal className="size-4 shrink-0 text-primary" /> CraftAPI 调用
           </CardTitle>
           <CardDescription>直接调用游戏内公开 API，实时查看返回值</CardDescription>
         </CardHeader>
@@ -249,23 +268,21 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
             ))}
           </div>
           <Separator />
-          <div className="grid gap-3 sm:grid-cols-[2fr_1fr_auto]">
+          <div className="grid gap-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
             <div className="space-y-1.5">
-              <Label>API 路径</Label>
-              <Input value={apiPath} onChange={(e) => setApiPath(e.target.value)} placeholder="player.position" />
+              <Label htmlFor="api-path">API 路径</Label>
+              <Input id="api-path" value={apiPath} onChange={(e) => setApiPath(e.target.value)} placeholder="player.position" />
             </div>
             <div className="space-y-1.5">
-              <Label>参数（JSON 数组）</Label>
-              <Input value={apiArgs} onChange={(e) => setApiArgs(e.target.value)} placeholder='["creative"]' />
+              <Label htmlFor="api-args">参数（JSON 数组）</Label>
+              <Input id="api-args" value={apiArgs} onChange={(e) => setApiArgs(e.target.value)} placeholder='["creative"]' />
             </div>
-            <div className="flex items-end">
-              <Button onClick={() => void handleApiCall()} disabled={!gameRunning}>
-                <Play className="size-4" /> 调用
-              </Button>
-            </div>
+            <Button onClick={() => void handleApiCall()} disabled={!gameRunning} className="w-full sm:w-auto">
+              <Play className="size-4" /> 调用
+            </Button>
           </div>
           {apiResult && (
-            <pre className="max-h-40 overflow-auto rounded-lg bg-zinc-950 p-3 font-mono text-xs text-emerald-300">
+            <pre className="scroll-touch scrollbar-thin max-h-40 overflow-auto overscroll-contain rounded-lg bg-zinc-950 p-3 font-mono text-xs leading-5 text-emerald-300">
               {apiResult}
             </pre>
           )}
@@ -276,7 +293,7 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <FileCode2 className="size-4 text-primary" /> JS 执行器
+            <FileCode2 className="size-4 shrink-0 text-primary" /> JS 执行器
           </CardTitle>
           <CardDescription>在游戏上下文执行任意 JS，可访问 window.CraftAPI</CardDescription>
         </CardHeader>
@@ -286,10 +303,10 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
             onChange={(e) => setJsCode(e.target.value)}
             rows={4}
             spellCheck={false}
-            className="w-full rounded-lg border border-input bg-background p-3 font-mono text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            className="scroll-touch min-h-28 w-full rounded-lg border border-input bg-background p-3 font-mono text-sm shadow-sm transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             placeholder="CraftAPI.world.biomeAt(0, 0)"
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button onClick={() => void handleExec()} disabled={!gameRunning}>
               <Play className="size-4" /> 执行
             </Button>
@@ -304,7 +321,7 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
             </Button>
           </div>
           {jsResult && (
-            <pre className="max-h-48 overflow-auto rounded-lg bg-zinc-950 p-3 font-mono text-xs text-amber-200">
+            <pre className="scroll-touch scrollbar-thin max-h-48 overflow-auto overscroll-contain rounded-lg bg-zinc-950 p-3 font-mono text-xs leading-5 text-amber-200">
               {jsResult}
             </pre>
           )}
@@ -315,25 +332,27 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <ScrollText className="size-4 text-primary" /> 自定义 URL 参数
+            <ScrollText className="size-4 shrink-0 text-primary" /> 自定义 URL 参数
           </CardTitle>
           <CardDescription>追加到游戏 URL 的额外参数，用于实验性调试开关</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap gap-2">
             {Object.entries(customParams).map(([k, v]) => (
-              <div key={k} className="flex items-center gap-1 rounded-md border bg-muted/30 px-2 py-1 text-xs">
-                <code className="text-primary">{k}={v}</code>
+              <div key={k} className="flex items-center gap-1 rounded-md border bg-muted/30 py-1 pl-2 pr-1 text-xs">
+                <code className="break-all text-primary">{k}={v}</code>
                 <button
-                  className="ml-1 text-destructive hover:text-destructive/80"
+                  type="button"
+                  className="flex size-7 shrink-0 items-center justify-center rounded text-destructive transition-colors hover:bg-destructive/10 hover:text-destructive/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   onClick={() => {
                     const next = { ...customParams };
                     delete next[k];
                     syncParams(next);
                   }}
-                  title="删除"
+                  title={`删除参数 ${k}`}
+                  aria-label={`删除参数 ${k}`}
                 >
-                  ×
+                  <X className="size-3.5" />
                 </button>
               </div>
             ))}
@@ -341,22 +360,24 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
               <p className="text-xs text-muted-foreground">暂无自定义参数</p>
             )}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Input
               placeholder="参数名，如 emerge"
               value={paramKey}
               onChange={(e) => setParamKey(e.target.value)}
-              className="max-w-40"
+              className="w-full sm:max-w-40"
+              aria-label="自定义参数名"
             />
             <Input
               placeholder="值，如 0"
               value={paramVal}
               onChange={(e) => setParamVal(e.target.value)}
-              className="max-w-32"
+              className="w-full sm:max-w-32"
+              aria-label="自定义参数值"
             />
             <Button
               variant="outline"
-              size="sm"
+              className="w-full sm:w-auto"
               disabled={!paramKey.trim()}
               onClick={() => {
                 syncParams({ ...customParams, [paramKey.trim()]: paramVal });
@@ -373,14 +394,14 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
       {/* 运行时诊断 */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <CardTitle className="flex items-center gap-2 text-base">
-                <Bug className="size-4 text-primary" /> 运行时诊断
+                <Bug className="size-4 shrink-0 text-primary" /> 运行时诊断
               </CardTitle>
               <CardDescription>调用游戏的 diagnostics.run()，检查存档/插件/Worker/光照等状态</CardDescription>
             </div>
-            <Button onClick={() => void handleDiag()} disabled={!gameRunning}>
+            <Button onClick={() => void handleDiag()} disabled={!gameRunning} className="w-full shrink-0 sm:w-auto">
               <Activity className="size-4" /> 运行诊断
             </Button>
           </div>
@@ -389,7 +410,7 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
           {!diagReport ? (
             <p className="text-sm text-muted-foreground">尚未运行诊断。</p>
           ) : (
-            <pre className="max-h-64 overflow-auto rounded-lg bg-zinc-950 p-3 font-mono text-xs text-zinc-200">
+            <pre className="scroll-touch scrollbar-thin max-h-64 overflow-auto overscroll-contain rounded-lg bg-zinc-950 p-3 font-mono text-xs leading-5 text-zinc-200">
               {JSON.stringify(diagReport, null, 2)}
             </pre>
           )}
@@ -401,19 +422,19 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <ScrollText className="size-4 text-primary" /> 实例配置
+              <ScrollText className="size-4 shrink-0 text-primary" /> 实例配置
             </CardTitle>
             <CardDescription>
               导入/导出当前实例的完整配置（含启动参数、插件集、设置快照）
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={handleExportConfig}>
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              <Button variant="outline" className="w-full sm:w-auto" onClick={handleExportConfig}>
                 <Download className="size-4" /> 导出配置 JSON
               </Button>
-              <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-4 text-sm shadow-sm transition-colors hover:bg-accent">
-                <Download className="size-4 rotate-180" /> 导入配置
+              <label className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-card px-4 text-sm font-medium shadow-sm transition-all duration-150 hover:bg-accent active:scale-[0.98] focus-within:outline-none focus-within:ring-2 focus-within:ring-ring sm:h-9 sm:w-auto">
+                <Upload className="size-4" /> 导入配置
                 <input
                   type="file"
                   accept=".json,application/json"
@@ -428,7 +449,7 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
             </div>
             <div className="flex flex-wrap gap-1.5 text-xs">
               <Badge variant="secondary">{activeInstance.name}</Badge>
-              <Badge variant="outline">{activeInstance.saveKey}</Badge>
+              <Badge variant="outline" className="max-w-full truncate">{activeInstance.saveKey}</Badge>
               <Badge variant="outline">种子 {activeInstance.seed ?? '随机'}</Badge>
               <Badge variant="outline">{activeInstance.pluginIds.length} 插件</Badge>
             </div>
@@ -439,27 +460,32 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
       {/* 日志区 */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <CardTitle className="flex items-center gap-2 text-base">
-              <ScrollText className="size-4 text-primary" /> 诊断日志
+              <ScrollText className="size-4 shrink-0 text-primary" /> 诊断日志
             </CardTitle>
-            <Badge variant="secondary">{logs.length} 条</Badge>
+            <Badge variant="secondary" className="shrink-0">{logs.length} 条</Badge>
           </div>
         </CardHeader>
         <CardContent>
-          <div className="max-h-72 overflow-y-auto rounded-lg bg-zinc-950 p-3 font-mono text-xs">
+          <div
+            ref={logBoxRef}
+            onScroll={handleLogScroll}
+            className="scroll-touch scrollbar-thin max-h-72 overflow-y-auto overscroll-contain rounded-lg bg-zinc-950 p-3 font-mono text-xs"
+          >
             {logs.length === 0 ? (
               <p className="text-zinc-500">暂无日志。</p>
             ) : (
               logs.map((entry) => (
-                <div key={entry.id} className="flex gap-2 py-0.5">
-                  <span className="shrink-0 text-zinc-500">{formatTime(entry.time)}</span>
+                <div key={entry.id} className="flex items-start gap-2 py-0.5">
+                  <span className="shrink-0 select-none text-zinc-500">{formatTime(entry.time)}</span>
                   <span
                     className={
-                      entry.level === 'error' ? 'text-red-400'
+                      'min-w-0 flex-1 whitespace-pre-wrap break-words ' +
+                      (entry.level === 'error' ? 'text-red-400'
                         : entry.level === 'warn' ? 'text-amber-400'
                           : entry.level === 'success' ? 'text-emerald-400'
-                            : 'text-zinc-300'
+                            : 'text-zinc-300')
                     }
                   >
                     [{entry.level.toUpperCase()}] {entry.message}
@@ -476,7 +502,7 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
 
 function StatusCell({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border bg-muted/30 p-3">
+    <div className="min-w-0 rounded-lg border bg-muted/30 p-3">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-1 truncate font-mono text-sm">{value}</p>
     </div>

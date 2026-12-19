@@ -14,18 +14,28 @@ export function DialogContent({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out" />
+      <DialogPrimitive.Overlay className="mc-overlay fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px]" />
       <DialogPrimitive.Content
         className={cn(
-          'fixed left-1/2 top-1/2 z-50 grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border bg-card p-6 text-card-foreground shadow-2xl',
+          // 移动端：贴底 action-sheet，最高 94dvh，内部由 Header/Body/Footer 分区滚动
+          'mc-dialog-surface fixed inset-x-0 bottom-0 top-auto z-50 m-0 flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-b-0 bg-card text-card-foreground shadow-2xl outline-none',
+          // sm 及以上：用 inset-0 + margin:auto 居中（避免与进出场 transform 冲突）
+          'sm:inset-0 sm:m-auto sm:h-fit sm:max-h-[88vh] sm:w-[calc(100%-2rem)] sm:max-w-lg sm:rounded-xl sm:border-b',
           className,
         )}
         {...props}
       >
+        <div
+          aria-hidden
+          className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-muted-foreground/25 sm:hidden"
+        />
         {children}
-        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm text-muted-foreground opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring">
-          <X className="size-4" />
-          <span className="sr-only">关闭</span>
+        <DialogPrimitive.Close
+          type="button"
+          aria-label="关闭对话框"
+          className="absolute right-2.5 top-2.5 z-10 flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:right-4 sm:top-4 sm:size-8"
+        >
+          <X className="size-5 sm:size-4" aria-hidden />
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
@@ -33,11 +43,37 @@ export function DialogContent({
 }
 
 export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex flex-col space-y-1.5 text-left', className)} {...props} />;
+  return (
+    <div
+      className={cn(
+        'shrink-0 px-5 pb-2 pt-3 pr-12 text-left sm:px-6 sm:pb-3 sm:pt-6 sm:pr-10',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** 弹窗中部可滚动区域：iOS 惯性滚动 + 滚动链隔离 */
+export function DialogBody({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      className={cn('scroll-touch min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-2 sm:px-6', className)}
+      {...props}
+    />
+  );
 }
 
 export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)} {...props} />;
+  return (
+    <div
+      className={cn(
+        'flex shrink-0 flex-col gap-2 border-t border-border bg-card px-5 pb-[max(0.75rem,var(--safe-bottom))] pt-3 sm:flex-row sm:justify-end sm:gap-2 sm:px-6 sm:py-4',
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 export function DialogTitle({

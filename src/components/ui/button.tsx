@@ -4,7 +4,7 @@ import type * as React from 'react';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 active:scale-[0.98]",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 active:scale-[0.97] motion-reduce:active:scale-100",
   {
     variants: {
       variant: {
@@ -14,14 +14,15 @@ const buttonVariants = cva(
         secondary: 'bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
         link: 'text-primary underline-offset-4 hover:underline',
-        play: 'bg-gradient-to-b from-brand-400 to-brand-600 text-white shadow-lg shadow-brand-900/20 hover:from-brand-300 hover:to-brand-500 font-semibold text-base rounded-xl',
+        play: 'bg-gradient-to-b from-brand-400 to-brand-600 font-semibold text-base text-white shadow-lg shadow-brand-900/20 rounded-xl hover:from-brand-300 hover:to-brand-500',
       },
       size: {
-        default: 'h-9 px-4 py-2',
-        sm: 'h-8 rounded-md px-3 text-xs',
-        lg: 'h-11 rounded-lg px-8',
-        icon: 'size-9',
-        play: 'h-14 px-10',
+        // 移动端统一 ≥40px 触控高度，sm 恢复紧凑桌面密度
+        default: 'h-10 px-4 py-2 sm:h-9',
+        sm: 'h-9 rounded-md px-3 text-xs sm:h-8',
+        lg: 'h-12 rounded-lg px-8 sm:h-11',
+        icon: 'size-10 sm:size-9',
+        play: 'h-12 px-7 sm:h-14 sm:px-10',
       },
     },
     defaultVariants: {

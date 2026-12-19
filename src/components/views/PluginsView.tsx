@@ -1,8 +1,9 @@
-import { Blocks, Download, FileCode2, Package, Puzzle, ShieldAlert, Trash2, Upload, Zap } from 'lucide-react';
+import { Blocks, Check, Download, FileCode2, Package, Puzzle, ShieldAlert, Trash2, Upload, Zap } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { ConfirmDialog, useToast } from '@/components/ui/feedback';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -13,7 +14,7 @@ import {
   installPluginSource,
 } from '@/lib/bridge';
 import { SAMPLE_PLUGINS } from '@/lib/sample-plugins';
-import { assetKey, getAsset, putAsset } from '@/lib/storage';
+import { assetKey, deleteAsset, getAsset, putAsset } from '@/lib/storage';
 import type { Instance, PluginCarrier, PluginRecord } from '@/lib/types';
 import { formatRelative } from '@/lib/utils';
 import type { LauncherApi } from '@/hooks/useLauncher';
@@ -51,13 +52,15 @@ function detectCarrier(fileName: string, source: string): PluginCarrier {
 }
 
 export function PluginsView({ api, activeInstance, gameRunning, onRegisterSource }: PluginsViewProps) {
+  const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<PluginRecord | null>(null);
 
   // 安装一个示例插件
   const installSample = async (sample: (typeof SAMPLE_PLUGINS)[number]) => {
     if (api.state.plugins.some((p) => p.id === sample.id)) {
-      setError(`插件「${sample.name}」已存在`);
+      toast.warning('插件已存在', `「${sample.name}」已经在插件库中`);
       return;
     }
     const manifest = sniffManifest(sample.source);
@@ -77,65 +80,97 @@ export function PluginsView({ api, activeInstance, gameRunning, onRegisterSource
       onRegisterSource(sample.id, sample.source);
       api.addPlugin(record);
       setError(null);
+      toast.success('示例插件已安装', `「${sample.name}」已加入插件库，可在卡片中启用`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      setError(msg);
+      toast.error('安装失败', msg);
     }
   };
 
   // 运行中热插拔：游戏运行时同步到游戏内
-  const hotToggle = async (pluginId: string) => {
+  const hotToggle = async (plugin: PluginRecord) => {
     if (!activeInstance) return;
-    const willEnable = !activeInstance.pluginIds.includes(pluginId);
-    api.togglePluginForInstance(activeInstance.id, pluginId);
-    if (gameRunning) {
-      const source = await getAsset(assetKey.plugin(pluginId));
+    const willEnable = !activeInstance.pluginIds.includes(plugin.id);
+    api.togglePluginForInstance(activeInstance.id, plugin.id);
+    if (!gameRunning) return;
+    try {
+      const source = await getAsset(assetKey.plugin(plugin.id));
       if (willEnable) {
         if (source) await installPluginSource(gameFrameRef.current, source);
-        await enablePlugin(gameFrameRef.current, pluginId);
+        await enablePlugin(gameFrameRef.current, plugin.id);
+        toast.success('插件已在游戏中启用', plugin.name);
       } else {
-        await disablePlugin(gameFrameRef.current, pluginId);
+        await disablePlugin(gameFrameRef.current, plugin.id);
+        toast.info('插件已在游戏中停用', plugin.name);
       }
+    } catch (e) {
+      toast.error('热插拔失败', e instanceof Error ? e.message : String(e));
     }
   };
 
   // 导出插件为 .js 文件
   const exportPlugin = async (plugin: PluginRecord) => {
-    const source = await getAsset(assetKey.plugin(plugin.id));
-    if (!source) return;
-    const blob = new Blob([source], { type: 'text/javascript' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${plugin.id}.js`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const source = await getAsset(assetKey.plugin(plugin.id));
+      if (!source) {
+        toast.error('导出失败', '未找到插件源码资产，请重新导入该插件');
+        return;
+      }
+      const blob = new Blob([source], { type: 'text/javascript' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${plugin.id}.js`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success('已导出插件文件', a.download);
+    } catch (e) {
+      toast.error('导出失败', e instanceof Error ? e.message : String(e));
+    }
   };
 
   const handleFile = async (file: File) => {
     setError(null);
-    const source = await file.text();
-    const manifest = sniffManifest(source);
-    const id = typeof manifest.id === 'string' ? manifest.id : `local:${file.name.replace(/\.js$/, '')}`;
-    const carrier = detectCarrier(file.name, source);
-
-    const record: PluginRecord = {
-      id,
-      name: typeof manifest.id === 'string' ? manifest.id : file.name,
-      version: typeof manifest.version === 'string' ? manifest.version : '—',
-      description: typeof manifest.description === 'string' ? manifest.description : '本地导入的插件',
-      carrier,
-      enabled: false,
-      fileName: file.name,
-      importedAt: Date.now(),
-      manifest,
-    };
-
     try {
+      const source = await file.text();
+      const manifest = sniffManifest(source);
+      const id = typeof manifest.id === 'string' ? manifest.id : `local:${file.name.replace(/\.js$/, '')}`;
+      const carrier = detectCarrier(file.name, source);
+
+      const record: PluginRecord = {
+        id,
+        name: typeof manifest.id === 'string' ? manifest.id : file.name,
+        version: typeof manifest.version === 'string' ? manifest.version : '—',
+        description: typeof manifest.description === 'string' ? manifest.description : '本地导入的插件',
+        carrier,
+        enabled: false,
+        fileName: file.name,
+        importedAt: Date.now(),
+        manifest,
+      };
+
       await putAsset(assetKey.plugin(id), source);
       onRegisterSource(id, source);
       api.addPlugin(record);
+      toast.success('插件已导入', record.name);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      setError(msg);
+      toast.error('导入失败', msg);
+    }
+  };
+
+  const confirmRemove = async () => {
+    if (!removeTarget) return;
+    const target = removeTarget;
+    setRemoveTarget(null);
+    try {
+      api.deletePlugin(target.id);
+      await deleteAsset(assetKey.plugin(target.id)).catch(() => {});
+      toast.success('插件已移除', target.name);
+    } catch (e) {
+      toast.error('移除失败', e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -143,14 +178,14 @@ export function PluginsView({ api, activeInstance, gameRunning, onRegisterSource
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight">插件</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             导入本地 JS 插件，在当前实例中启停。{activeInstance ? `当前实例：${activeInstance.name}` : ''}
           </p>
         </div>
-        <Button onClick={() => fileRef.current?.click()}>
+        <Button onClick={() => fileRef.current?.click()} className="w-full shrink-0 sm:w-auto">
           <Upload className="size-4" /> 导入插件
         </Button>
         <input
@@ -167,37 +202,40 @@ export function PluginsView({ api, activeInstance, gameRunning, onRegisterSource
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
-          <ShieldAlert className="size-4" /> {error}
+        <div
+          role="alert"
+          className="animate-fade-in flex items-start gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive"
+        >
+          <ShieldAlert className="mt-0.5 size-4 shrink-0" />
+          <span className="break-words">{error}</span>
         </div>
       )}
 
       <Tabs defaultValue="installed">
-        <TabsList>
-          <TabsTrigger value="installed"><Puzzle className="mr-1 size-4" />已导入</TabsTrigger>
-          <TabsTrigger value="samples"><Package className="mr-1 size-4" />示例库</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto">
+          <TabsTrigger value="installed"><Puzzle className="size-4 sm:mr-1" />已导入</TabsTrigger>
+          <TabsTrigger value="samples"><Package className="size-4 sm:mr-1" />示例库</TabsTrigger>
         </TabsList>
 
         <TabsContent value="installed" className="space-y-4">
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">
-              导入本地 JS 插件，在当前实例中启停。{gameRunning && <span className="text-primary">游戏运行中，切换会热插拔生效。</span>}
-            </p>
-            <Button size="sm" onClick={() => fileRef.current?.click()}>
-              <Upload className="size-4" /> 导入插件
-            </Button>
-          </div>
+          {gameRunning && (
+            <div className="animate-fade-in flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2.5 text-sm text-primary">
+              <Zap className="size-4 shrink-0" />
+              <span>游戏运行中：切换插件会立即热插拔生效。</span>
+            </div>
+          )}
+
           {api.state.plugins.length === 0 ? (
             <Card className="border-dashed">
-              <CardContent className="flex flex-col items-center gap-3 p-12 text-center">
+              <CardContent className="flex flex-col items-center gap-3 p-8 text-center sm:p-12">
                 <Puzzle className="size-10 text-muted-foreground/50" />
                 <div>
                   <p className="font-medium">还没有插件</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
+                  <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
                     导入 .js 插件文件，或从「示例库」一键安装内置插件。
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap justify-center gap-2">
                   <Button variant="outline" onClick={() => fileRef.current?.click()}>
                     <Upload className="size-4" /> 选择文件
                   </Button>
@@ -209,11 +247,11 @@ export function PluginsView({ api, activeInstance, gameRunning, onRegisterSource
               {api.state.plugins.map((p) => {
                 const enabledInInstance = activeInstance?.pluginIds.includes(p.id) ?? false;
                 return (
-                  <Card key={p.id} className="flex flex-col">
+                  <Card key={p.id} className="flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
                     <CardContent className="flex flex-1 flex-col p-5">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                             <FileCode2 className="size-5" />
                           </div>
                           <div className="min-w-0">
@@ -221,10 +259,10 @@ export function PluginsView({ api, activeInstance, gameRunning, onRegisterSource
                             <p className="text-xs text-muted-foreground">v{p.version}</p>
                           </div>
                         </div>
-                        <Badge variant="secondary">{p.carrier}</Badge>
+                        <Badge variant="secondary" className="shrink-0">{p.carrier}</Badge>
                       </div>
 
-                      <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{p.description}</p>
+                      <p className="mt-3 line-clamp-2 text-sm leading-6 text-muted-foreground">{p.description}</p>
 
                       {perms(p).length > 0 && (
                         <div className="mt-3 flex flex-wrap gap-1">
@@ -236,26 +274,28 @@ export function PluginsView({ api, activeInstance, gameRunning, onRegisterSource
                         </div>
                       )}
 
-                      <p className="mt-3 text-xs text-muted-foreground">
+                      <p className="mt-3 truncate text-xs text-muted-foreground" title={`${p.fileName} · 导入于 ${formatRelative(p.importedAt)}`}>
                         {p.fileName} · 导入于 {formatRelative(p.importedAt)}
                       </p>
 
                       <div className="mt-auto flex items-center justify-between gap-2 pt-5">
-                        <div className="flex items-center gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
                           <Switch
                             checked={enabledInInstance}
-                            onCheckedChange={() => void hotToggle(p.id)}
+                            onCheckedChange={() => void hotToggle(p)}
                             disabled={!activeInstance}
+                            aria-label={`在当前实例${enabledInInstance ? '停用' : '启用'} ${p.name}`}
                           />
-                          <Label className="text-xs text-muted-foreground">
+                          <Label className="truncate text-xs text-muted-foreground">
                             {enabledInInstance ? (gameRunning ? '运行中启用' : '已启用') : '未启用'}
                           </Label>
                         </div>
-                        <div className="flex gap-1">
+                        <div className="flex shrink-0 gap-1">
                           <Button
                             variant="ghost"
                             size="icon"
                             title="导出插件文件"
+                            aria-label={`导出 ${p.name}`}
                             onClick={() => void exportPlugin(p)}
                           >
                             <Download className="size-4" />
@@ -265,9 +305,8 @@ export function PluginsView({ api, activeInstance, gameRunning, onRegisterSource
                             size="icon"
                             className="text-destructive hover:text-destructive"
                             title="移除插件"
-                            onClick={() => {
-                              if (confirm(`移除插件「${p.name}」？`)) api.deletePlugin(p.id);
-                            }}
+                            aria-label={`移除 ${p.name}`}
+                            onClick={() => setRemoveTarget(p)}
                           >
                             <Trash2 className="size-4" />
                           </Button>
@@ -282,25 +321,25 @@ export function PluginsView({ api, activeInstance, gameRunning, onRegisterSource
         </TabsContent>
 
         <TabsContent value="samples" className="space-y-4">
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm leading-6 text-muted-foreground">
             内置示例插件，点击即可安装到插件库，再在「已导入」中启用。源码可导出二次开发。
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             {SAMPLE_PLUGINS.map((s) => {
               const installed = api.state.plugins.some((p) => p.id === s.id);
               return (
-                <Card key={s.id} className="flex flex-col">
+                <Card key={s.id} className="flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <CardTitle className="text-base">{s.name}</CardTitle>
-                        <p className="mt-0.5 text-xs text-muted-foreground">{s.id} · v{s.version}</p>
+                      <div className="min-w-0">
+                        <CardTitle className="truncate text-base">{s.name}</CardTitle>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">{s.id} · v{s.version}</p>
                       </div>
-                      <Badge variant={s.category === '示例' ? 'outline' : 'secondary'}>{s.category}</Badge>
+                      <Badge variant={s.category === '示例' ? 'outline' : 'secondary'} className="shrink-0">{s.category}</Badge>
                     </div>
                   </CardHeader>
                   <CardContent className="flex flex-1 flex-col pt-0">
-                    <CardDescription className="flex-1">{s.description}</CardDescription>
+                    <CardDescription className="flex-1 leading-6">{s.description}</CardDescription>
                     <div className="mt-4">
                       <Button
                         className="w-full"
@@ -308,7 +347,7 @@ export function PluginsView({ api, activeInstance, gameRunning, onRegisterSource
                         disabled={installed}
                         onClick={() => void installSample(s)}
                       >
-                        {installed ? '已安装' : <><Zap className="size-4" /> 一键安装</>}
+                        {installed ? <><Check className="size-4" /> 已安装</> : <><Zap className="size-4" /> 一键安装</>}
                       </Button>
                     </div>
                   </CardContent>
@@ -320,11 +359,26 @@ export function PluginsView({ api, activeInstance, gameRunning, onRegisterSource
       </Tabs>
 
       <Card className="border-dashed">
-        <CardContent className="flex items-center gap-3 p-5 text-sm text-muted-foreground">
-          <Blocks className="size-5 shrink-0 text-primary" />
+        <CardContent className="flex items-start gap-3 p-4 text-sm leading-6 text-muted-foreground sm:items-center sm:p-5">
+          <Blocks className="mt-0.5 size-5 shrink-0 text-primary sm:mt-0" />
           <span>插件仅在启动游戏时注入，运行中可通过游戏内 API 热插拔。WASM 载体需在设置中开启实验性内容。</span>
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={removeTarget !== null}
+        onOpenChange={(o) => !o && setRemoveTarget(null)}
+        title="移除插件？"
+        destructive
+        confirmText="移除"
+        description={
+          <>
+            将从插件库删除「<span className="font-medium text-foreground">{removeTarget?.name}</span>
+            」及其本地源码资产，并从所有实例的启用列表中移除。此操作不可撤销。
+          </>
+        }
+        onConfirm={() => void confirmRemove()}
+      />
     </div>
   );
 }
