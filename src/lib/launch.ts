@@ -288,23 +288,48 @@ export function injectBootstrap(html: string, bootstrap: string): string {
   return bootstrap + '\n' + html;
 }
 
+/** 转义后写入 <base href> 的属性值 */
+function escapeHtmlAttr(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+}
+
 /**
- * 为本地 HTML 处理相对资源路径：注入 <base href> 让 manifest / icon 等相对路径可解析。
- * 对单文件构建产物而言影响很小，但更稳妥。
+ * 处理相对资源路径：注入/修正 <base href>。
+ *
+ * 关键：游戏以 about:srcdoc 承载时，文档基准 URL 回退为启动器自身地址，
+ * 游戏 Vite 产物里的 `./assets/*.js` 会错误地解析到启动器并命中 SPA fallback
+ * （返回 HTML，被当作 ES 模块解析 → 白屏）。因此在线来源必须传入游戏资源目录的
+ * 绝对 URL（baseHref）；本地单文件来源保留 './' 兜底。
  */
-export function ensureBaseTag(html: string): string {
-  if (/<base\s/i.test(html)) return html;
-  return injectBootstrap(html, '<base href="./">');
+export function ensureBaseTag(html: string, baseHref?: string): string {
+  const href = escapeHtmlAttr(baseHref || './');
+  const baseTag = `<base href="${href}">`;
+  if (/<base\b[^>]*>/i.test(html)) {
+    // 显式指定绝对目录时，覆盖游戏自带的相对 base（相对 base 在 srcdoc 中同样会错位）
+    if (baseHref) return html.replace(/<base\b[^>]*>/i, baseTag);
+    return html;
+  }
+  return injectBootstrap(html, baseTag);
 }
 
 /**
  * 从游戏 HTML 生成注入后的 srcdoc。
  * 在线与本地两种来源统一走这条路径，确保存档隔离与参数注入都生效。
+ * baseHref 为在线游戏资源目录的绝对 URL（见 ensureBaseTag）。
  */
-export function buildSrcdoc(html: string, inst: Instance): string {
+export function buildSrcdoc(html: string, inst: Instance, baseHref?: string): string {
   const query = buildQuery(inst);
   const bootstrap = buildBootstrap(inst, query);
-  return injectBootstrap(ensureBaseTag(html), bootstrap);
+  return injectBootstrap(ensureBaseTag(html, baseHref), bootstrap);
+}
+
+/** 依据游戏入口 URL 计算其资源目录（供 <base> 使用），失败时返回 undefined */
+export function resolveGameBaseHref(onlineUrl: string): string | undefined {
+  try {
+    return new URL('./', new URL(onlineUrl, window.location.href)).href;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

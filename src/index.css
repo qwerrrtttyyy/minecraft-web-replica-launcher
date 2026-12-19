@@ -14,6 +14,9 @@
   --color-brand-700: #214f2a;
   --color-brand-800: #1c4024;
   --color-brand-900: #18361f;
+
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 
 :root {
@@ -39,6 +42,11 @@
   --radius: 0.75rem;
   --sidebar: #ffffff;
   --sidebar-border: #e5e7eb;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
 }
 
 .dark {
@@ -104,11 +112,342 @@ body,
   margin: 0;
 }
 
+/* 移动端动态视口高度：浏览器地址栏收缩时不产生跳变/裁切 */
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  /* 阻止下拉刷新/横向手势带动整个应用，游戏内滚动手势不受影响（iframe 独立文档） */
+  overscroll-behavior-y: none;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--primary) 24%, transparent);
+}
+
+/* 可点元素去掉双击缩放延迟，并禁止长按误选（输入框除外） */
+button,
+a[href],
+[role='button'],
+summary,
+label {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+[contenteditable] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* 统一可见焦点：键盘用户清晰，鼠标点击不残留。
+   放在 base 层，组件工具类 focus-visible:outline-none + ring 可覆盖，避免双环。 */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  button:focus-visible,
+  a:focus-visible,
+  [role='button']:focus-visible {
+    outline-offset: 2px;
+  }
+}
+
+/* 触摸按压反馈：所有应用内按钮/可点卡片的统一“手感” */
+.press {
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-out-expo);
+  will-change: transform;
+}
+@media (hover: hover) {
+  .press:hover {
+    transform: translateY(-1px);
+  }
+}
+.press:active {
+  transform: scale(0.97);
+  transition-duration: 80ms;
+}
+.press-flat {
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-duration: 140ms;
+  transition-timing-function: var(--ease-out-expo);
+}
+.press-flat:active {
+  transform: scale(0.97);
+  transition-duration: 70ms;
+}
+
+/* 数字等宽：日志、坐标、诊断数据不抖动 */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 滚动容器：iOS 惯性滚动 + 滚动链隔离 */
+.scroll-touch {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* 横向滚动条（chip / 分段控件）：隐藏但保留滚动 */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* 细滚动条：密集面板（日志/开发者） */
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 40%, transparent) transparent;
+}
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  border: none;
+  background-clip: padding-box;
+}
+
+/* ---- 安全区工具（与 Tailwind 间距可叠加，用 max 取较大值） ---- */
+.pt-safe {
+  padding-top: var(--safe-top);
+}
+.pb-safe {
+  padding-bottom: var(--safe-bottom);
+}
+.pl-safe {
+  padding-left: var(--safe-left);
+}
+.pr-safe {
+  padding-right: var(--safe-right);
+}
+.pb-safe-min {
+  padding-bottom: max(0.625rem, var(--safe-bottom));
+}
+
+/* ---- 移动端输入字号 >=16px，防止 iOS 聚焦自动放大 ---- */
+@media (max-width: 640px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+/* ============ 动效 ============ */
+@keyframes mc-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes mc-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes mc-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes mc-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes mc-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes mc-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes mc-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes mc-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+@keyframes mc-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+@keyframes mc-soft-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.animate-fade-in {
+  animation: mc-fade-in 0.2s var(--ease-out-expo) both;
+}
+.animate-view-in {
+  animation: mc-view-in 0.28s var(--ease-out-expo) both;
+}
+/* 错落入场：仅在延迟阶段回填起始帧（backwards），结束后不保留 transform，
+   从而不会覆盖卡片自身的 hover 位移 */
+.animate-stagger {
+  animation: mc-view-in 0.42s var(--ease-out-expo) backwards;
+}
+.mc-overlay[data-state='open'] {
+  animation: mc-overlay-in 0.2s var(--ease-out-expo) both;
+}
+.mc-overlay[data-state='closed'] {
+  animation: mc-overlay-in 0.16s ease-in reverse both;
+}
+.mc-drawer {
+  animation: mc-drawer-in 0.32s var(--ease-out-expo) both;
+}
+.mc-sheet {
+  animation: mc-sheet-in 0.34s var(--ease-out-expo) both;
+}
+.mc-dialog {
+  animation: mc-dialog-in 0.26s var(--ease-out-expo) both;
+}
+/* 同一个弹窗容器：移动端从底部升起，sm 及以上居中缩放。
+   居中用 inset-0 + margin:auto 实现，避免与动画 transform 冲突。 */
+.mc-dialog-surface {
+  animation: mc-sheet-in 0.34s var(--ease-out-expo) both;
+}
+@media (min-width: 640px) {
+  .mc-dialog-surface {
+    animation: mc-dialog-in 0.26s var(--ease-out-expo) both;
+  }
+}
+@keyframes mc-sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes mc-dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+.mc-dialog-surface[data-state='closed'] {
+  animation: mc-sheet-out 0.22s var(--ease-out-expo) both;
+}
+@media (min-width: 640px) {
+  .mc-dialog-surface[data-state='closed'] {
+    animation: mc-dialog-out 0.16s ease-in both;
+  }
+}
+.mc-toast {
+  animation: mc-toast-in 0.3s var(--ease-spring) both;
+}
+.mc-pop {
+  animation: mc-pop-in 0.18s var(--ease-out-expo) both;
+}
+.animate-soft-pulse {
+  animation: mc-soft-pulse 1.6s ease-in-out infinite;
+}
+
+/* 骨架屏微光 */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--muted-foreground) 14%, var(--muted));
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--card) 65%, transparent),
+    transparent
+  );
+  animation: mc-shimmer 1.4s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .press:hover,
+  .press:active,
+  .press-flat:active {
+    transform: none;
+  }
 }
 
 ::-webkit-scrollbar {
@@ -127,4 +466,15 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
   background-clip: padding-box;
+}
+
+/* 游戏画面容器原生全屏：黑底铺满，隐藏启动器一切外壳 */
+.game-surface:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  background: #000;
+}
+.game-surface:fullscreen > div {
+  width: 100%;
+  height: 100%;
 }
