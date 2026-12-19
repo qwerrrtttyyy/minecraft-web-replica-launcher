@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { gameFrameRef, installBridge } from '@/lib/bridge';
 import { buildSrcdoc, fallbackUrl, fetchOnlineHtml } from '@/lib/launch';
 import { assetKey, getAsset, getOnlineCache, setOnlineCache } from '@/lib/storage';
@@ -13,6 +13,11 @@ interface GameFrameProps {
   onExit: () => void;
 }
 
+export interface GameFrameHandle {
+  /** 把注入后的完整游戏文档放到独立标签页打开（移动端沉浸式 / iOS 不支持元素全屏时的兜底） */
+  openStandalone: () => void;
+}
+
 interface LaunchResult {
   src?: string;
   srcdoc?: string;
@@ -22,12 +27,31 @@ interface LaunchResult {
  * 游戏 iframe 容器。
  * 负责：按来源加载游戏 HTML → 注入 bootstrap → 挂 postMessage 监听 → 提供退出控制。
  */
-export function GameFrame({ instance, source, pluginSources, onLog, onExit }: GameFrameProps) {
+export const GameFrame = forwardRef<GameFrameHandle, GameFrameProps>(function GameFrame(
+  { instance, source, pluginSources, onLog, onExit },
+  ref,
+) {
   const [result, setResult] = useState<LaunchResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const onLogRef = useRef(onLog);
   onLogRef.current = onLog;
+
+  // 暴露给外壳：在新标签页打开当前注入文档（blob 文档继承启动器源，存档隔离仍然生效）
+  useImperativeHandle(ref, () => ({
+    openStandalone() {
+      if (result?.srcdoc) {
+        const blob = new Blob([result.srcdoc], { type: 'text/html' });
+        const url = URL.createObjectURL(blob);
+        const win = window.open(url, '_blank', 'noopener');
+        // 新标签加载需要读取 blob，延迟回收
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        if (!win) onLogRef.current('warn', '浏览器拦截了新标签页，请允许弹出窗口');
+      } else if (result?.src) {
+        window.open(result.src, '_blank', 'noopener');
+      }
+    },
+  }), [result]);
 
   const prepare = useCallback(async () => {
     setError(null);
@@ -73,7 +97,16 @@ export function GameFrame({ instance, source, pluginSources, onLog, onExit }: Ga
       // 把插件源码挂到 iframe 全局，供 bootstrap 注入时读取
       // 通过 srcdoc 内联一个预设脚本
       const withPlugins = injectPluginSources(html, pluginSources);
-      setResult({ srcdoc: buildSrcdoc(withPlugins, instance) });
+      // 在线来源：<base> 必须指向游戏真实目录，否则相对 chunk 会错误命中启动器路径而白屏
+      let baseHref: string | undefined;
+      if (source.mode === 'online') {
+        try {
+          baseHref = new URL('./', new URL(source.onlineUrl, window.location.href)).href;
+        } catch {
+          baseHref = undefined;
+        }
+      }
+      setResult({ srcdoc: buildSrcdoc(withPlugins, instance, baseHref) });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -109,16 +142,18 @@ export function GameFrame({ instance, source, pluginSources, onLog, onExit }: Ga
         srcDoc={result?.srcdoc}
         className="h-full w-full border-0"
         allow="fullscreen; gamepad; autoplay"
+        allowFullScreen
         sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-downloads"
       />
       {!result && (
-        <div className="absolute inset-0 flex items-center justify-center bg-black/80 text-sm text-white/80">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/80 text-sm text-white/80">
+          <div className="size-8 animate-spin rounded-full border-2 border-white/25 border-t-white/90" />
           正在准备游戏…
         </div>
       )}
     </div>
   );
-}
+});
 
 /**
  * 把插件源码以 window.__launcherPluginSource 形式注入到 HTML 头部，

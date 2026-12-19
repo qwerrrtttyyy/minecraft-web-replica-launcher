@@ -109,8 +109,6 @@ export interface GameVersion {
   /** 版本特性标签 */
   tags: string[];
   releasedAt: string;
-  /** 关联的内容更新 id（用于展示更新详情） */
-  updateId?: string;
 }
 
 /** 诊断日志条目 */

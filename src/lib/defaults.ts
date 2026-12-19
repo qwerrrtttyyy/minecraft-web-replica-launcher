@@ -34,15 +34,6 @@ export const DEFAULT_CONFIG: LauncherConfig = {
 /** 内置版本源（后续可由 GitHub Releases 覆盖） */
 export const BUILTIN_VERSIONS: GameVersion[] = [
   {
-    id: '2.0.0',
-    label: '2.0.0 · 基础体验还原工程',
-    channel: 'release',
-    description: '全新内容更新：还原操作手感、生存循环、背包合成、光照与声音反馈等 27 项基础体验。',
-    tags: ['内容更新', '基础体验', '生存'],
-    releasedAt: '2026-12-19',
-    updateId: 'foundation-restoration',
-  },
-  {
     id: 'v1',
     label: 'v1 · 正式版',
     channel: 'release',
@@ -74,7 +65,7 @@ export function createInstance(partial: Partial<Instance> = {}): Instance {
   return {
     id: uid(),
     name,
-    versionId: partial.versionId ?? '2.0.0',
+    versionId: partial.versionId ?? 'v1',
     saveKey: partial.saveKey ?? `world-${uid().slice(0, 8)}`,
     seed: partial.seed ?? null,
     mode: partial.mode ?? 'survival',

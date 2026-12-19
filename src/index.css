@@ -104,11 +104,116 @@ body,
   margin: 0;
 }
 
+/* 移动端动态视口高度：避免浏览器地址栏收缩/展开时出现遮挡与跳动 */
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* iOS Safari 聚焦字号 <16px 的输入框会自动放大整个页面；移动端统一 16px */
+@media (max-width: 640px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+/* ---- 安全区工具类（viewport-fit=cover 已在 index.html 开启） ---- */
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.pl-safe {
+  padding-left: env(safe-area-inset-left);
+}
+.pr-safe {
+  padding-right: env(safe-area-inset-right);
+}
+.pb-safe-min {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* ---- 移动端抽屉 / 底部弹层 / 遮罩动画（不依赖 tailwindcss-animate） ---- */
+@keyframes mc-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes mc-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes mc-drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@keyframes mc-drawer-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+@keyframes mc-sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes mc-sheet-out {
+  from { transform: translateY(0); }
+  to { transform: translateY(100%); }
+}
+@keyframes mc-dialog-in {
+  from { opacity: 0; scale: 0.97; }
+  to { opacity: 1; scale: 1; }
+}
+
+.mc-overlay[data-state='open'] {
+  animation: mc-fade-in 0.18s ease-out;
+}
+.mc-overlay[data-state='closed'] {
+  animation: mc-fade-out 0.15s ease-in;
+}
+.mc-drawer[data-state='open'] {
+  animation: mc-drawer-in 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.mc-drawer[data-state='closed'] {
+  animation: mc-drawer-out 0.18s ease-in;
+}
+@media (max-width: 639.98px) {
+  .mc-dialog[data-state='open'] {
+    animation: mc-sheet-in 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .mc-dialog[data-state='closed'] {
+    animation: mc-sheet-out 0.18s ease-in;
+  }
+}
+@media (min-width: 640px) {
+  .mc-dialog[data-state='open'] {
+    animation: mc-dialog-in 0.18s ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-overlay,
+  .mc-drawer,
+  .mc-dialog {
+    animation: none !important;
+  }
 }
 
 ::-webkit-scrollbar {
@@ -127,4 +232,16 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
   background-clip: padding-box;
+}
+
+/* 游戏画面容器进入原生全屏：去掉外边距、黑底铺满（顶栏随普通流一起离开屏幕） */
+.game-surface:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  background: #000;
+}
+
+.game-surface:fullscreen > div {
+  width: 100%;
+  height: 100%;
 }

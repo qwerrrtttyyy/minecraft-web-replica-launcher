@@ -289,22 +289,34 @@ export function injectBootstrap(html: string, bootstrap: string): string {
 }
 
 /**
- * 为本地 HTML 处理相对资源路径：注入 <base href> 让 manifest / icon 等相对路径可解析。
- * 对单文件构建产物而言影响很小，但更稳妥。
+ * 修正 srcdoc 内的相对资源解析。
+ *
+ * 关键：about:srcdoc 文档的回退 base URL 是父文档（启动器页面）地址。
+ * 游戏产物是 Vite 多 chunk 构建（<script type=module src="./assets/...">、
+ * <link href="./assets/...">），若注入 <base href="./"> 或不注入 base，
+ * 相对路径都会解析到启动器自身目录，命中 SPA fallback 返回 HTML，
+ * 浏览器按 JS 解析 HTML 即抛 `SyntaxError: Unexpected token '<'`，游戏白屏。
+ *
+ * 因此在线来源必须注入指向游戏真实目录的绝对 URL；本地 HTML 来源无法得知
+ * 原始目录时不传 baseHref（保持历史行为，适用于内联完整的单文件产物）。
  */
-export function ensureBaseTag(html: string): string {
+export function ensureBaseTag(html: string, baseHref?: string): string {
   if (/<base\s/i.test(html)) return html;
-  return injectBootstrap(html, '<base href="./">');
+  const href = (baseHref || './').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  // <base> 必须出现在任何会发起相对请求的元素之前，紧跟 <head> 起始标签注入。
+  return injectBootstrap(html, `<base href="${href}">`);
 }
 
 /**
  * 从游戏 HTML 生成注入后的 srcdoc。
  * 在线与本地两种来源统一走这条路径，确保存档隔离与参数注入都生效。
+ *
+ * @param baseHref 游戏资源根目录的绝对 URL（在线来源传 new URL('.', onlineUrl).href）
  */
-export function buildSrcdoc(html: string, inst: Instance): string {
+export function buildSrcdoc(html: string, inst: Instance, baseHref?: string): string {
   const query = buildQuery(inst);
   const bootstrap = buildBootstrap(inst, query);
-  return injectBootstrap(ensureBaseTag(html), bootstrap);
+  return injectBootstrap(ensureBaseTag(html, baseHref), bootstrap);
 }
 
 /**

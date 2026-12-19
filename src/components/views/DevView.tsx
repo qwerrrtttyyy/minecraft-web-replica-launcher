@@ -175,17 +175,18 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
       {/* 运行时状态监控 */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <CardTitle className="flex items-center gap-2 text-base">
-                <Activity className="size-4 text-primary" /> 运行时状态
+                <Activity className="size-4 shrink-0 text-primary" /> 运行时状态
               </CardTitle>
               <CardDescription>实时采集游戏内玩家、世界与性能数据</CardDescription>
             </div>
-            <div className="flex gap-2">
+            <div className="flex shrink-0 gap-2">
               <Button
                 variant={polling ? 'secondary' : 'outline'}
                 size="sm"
+                className="h-10 flex-1 px-4 sm:h-8 sm:flex-none sm:px-3"
                 onClick={() => setPolling((p) => !p)}
                 disabled={!gameRunning}
               >
@@ -194,6 +195,7 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
               <Button
                 variant="outline"
                 size="sm"
+                className="h-10 flex-1 px-4 sm:h-8 sm:flex-none sm:px-3"
                 onClick={() => void (async () => {
                   const r = await getStatus(gameFrameRef.current);
                   if (r.ok) setStatus(r.value as GameStatus);
@@ -259,7 +261,7 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
               <Input value={apiArgs} onChange={(e) => setApiArgs(e.target.value)} placeholder='["creative"]' />
             </div>
             <div className="flex items-end">
-              <Button onClick={() => void handleApiCall()} disabled={!gameRunning}>
+              <Button onClick={() => void handleApiCall()} disabled={!gameRunning} className="w-full sm:w-auto">
                 <Play className="size-4" /> 调用
               </Button>
             </div>
@@ -289,8 +291,8 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
             className="w-full rounded-lg border border-input bg-background p-3 font-mono text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-ring"
             placeholder="CraftAPI.world.biomeAt(0, 0)"
           />
-          <div className="flex gap-2">
-            <Button onClick={() => void handleExec()} disabled={!gameRunning}>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => void handleExec()} disabled={!gameRunning} className="flex-1 sm:flex-none">
               <Play className="size-4" /> 执行
             </Button>
             <Button
@@ -341,22 +343,23 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
               <p className="text-xs text-muted-foreground">暂无自定义参数</p>
             )}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row">
             <Input
               placeholder="参数名，如 emerge"
               value={paramKey}
               onChange={(e) => setParamKey(e.target.value)}
-              className="max-w-40"
+              className="sm:max-w-40"
             />
             <Input
               placeholder="值，如 0"
               value={paramVal}
               onChange={(e) => setParamVal(e.target.value)}
-              className="max-w-32"
+              className="sm:max-w-32"
             />
             <Button
               variant="outline"
               size="sm"
+              className="h-10 shrink-0 sm:h-8"
               disabled={!paramKey.trim()}
               onClick={() => {
                 syncParams({ ...customParams, [paramKey.trim()]: paramVal });
@@ -373,14 +376,14 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
       {/* 运行时诊断 */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <CardTitle className="flex items-center gap-2 text-base">
-                <Bug className="size-4 text-primary" /> 运行时诊断
+                <Bug className="size-4 shrink-0 text-primary" /> 运行时诊断
               </CardTitle>
               <CardDescription>调用游戏的 diagnostics.run()，检查存档/插件/Worker/光照等状态</CardDescription>
             </div>
-            <Button onClick={() => void handleDiag()} disabled={!gameRunning}>
+            <Button onClick={() => void handleDiag()} disabled={!gameRunning} className="shrink-0">
               <Activity className="size-4" /> 运行诊断
             </Button>
           </div>
@@ -412,7 +415,7 @@ export function DevView({ activeInstance, gameRunning, logs, onLog, onUpdateInst
               <Button variant="outline" onClick={handleExportConfig}>
                 <Download className="size-4" /> 导出配置 JSON
               </Button>
-              <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-4 text-sm shadow-sm transition-colors hover:bg-accent">
+              <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-4 text-sm shadow-sm transition-colors hover:bg-accent sm:h-9">
                 <Download className="size-4 rotate-180" /> 导入配置
                 <input
                   type="file"

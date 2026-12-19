@@ -55,12 +55,12 @@ export function InstancesView({ api, onPlay, presetVersionId, onPresetConsumed }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight">实例</h1>
           <p className="mt-1 text-sm text-muted-foreground">每个实例拥有独立的存档、设置与启动参数。</p>
         </div>
-        <Button onClick={openNew}>
+        <Button onClick={openNew} className="w-full shrink-0 sm:w-auto">
           <Plus className="size-4" /> 新建实例
         </Button>
       </div>
@@ -184,7 +184,7 @@ interface InstanceDialogProps {
 function InstanceDialog({ instance, presetVersionId, onClose, onSave }: InstanceDialogProps) {
   const isNew = instance === null;
   const [name, setName] = useState(instance?.name ?? '新世界');
-  const [versionId, setVersionId] = useState(instance?.versionId ?? presetVersionId ?? '2.0.0');
+  const [versionId, setVersionId] = useState(instance?.versionId ?? presetVersionId ?? 'v1');
   const [mode, setMode] = useState<Instance['mode']>(instance?.mode ?? 'survival');
   const [seedText, setSeedText] = useState(instance?.seed != null ? String(instance.seed) : '');
   const [flags, setFlags] = useState<LaunchFlags>(instance?.flags ?? {
@@ -209,12 +209,19 @@ function InstanceDialog({ instance, presetVersionId, onClose, onSave }: Instance
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent
+        className="sm:max-w-2xl"
+        onOpenAutoFocus={(e) => {
+          // 移动端避免打开弹窗即自动聚焦输入框、弹出键盘遮挡表单
+          if (window.matchMedia('(pointer: coarse)').matches) e.preventDefault();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{isNew ? '新建实例' : `编辑「${instance?.name}」`}</DialogTitle>
           <DialogDescription>配置世界信息与启动参数。存档按实例隔离，互不影响。</DialogDescription>
         </DialogHeader>
 
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1">
         <div className="space-y-5 py-2">
           {/* 基本信息 */}
           <div className="grid gap-4 sm:grid-cols-2">
@@ -357,10 +364,11 @@ function InstanceDialog({ instance, presetVersionId, onClose, onSave }: Instance
             </div>
           </div>
         </div>
+        </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>取消</Button>
-          <Button onClick={handleSave}>{isNew ? '创建实例' : '保存更改'}</Button>
+          <Button variant="outline" onClick={onClose} className="h-11 sm:h-9">取消</Button>
+          <Button onClick={handleSave} className="h-11 sm:h-9">{isNew ? '创建实例' : '保存更改'}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -17,10 +17,11 @@ const buttonVariants = cva(
         play: 'bg-gradient-to-b from-brand-400 to-brand-600 text-white shadow-lg shadow-brand-900/20 hover:from-brand-300 hover:to-brand-500 font-semibold text-base rounded-xl',
       },
       size: {
-        default: 'h-9 px-4 py-2',
-        sm: 'h-8 rounded-md px-3 text-xs',
-        lg: 'h-11 rounded-lg px-8',
-        icon: 'size-9',
+        // 移动端保证 ≥40px 触控高度，sm 以上恢复紧凑的桌面密度
+        default: 'h-10 px-4 py-2 sm:h-9',
+        sm: 'h-9 rounded-md px-3 text-xs sm:h-8',
+        lg: 'h-12 rounded-lg px-8 sm:h-11',
+        icon: 'size-10 sm:size-9',
         play: 'h-14 px-10',
       },
     },

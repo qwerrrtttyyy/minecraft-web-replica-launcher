@@ -143,14 +143,14 @@ export function PluginsView({ api, activeInstance, gameRunning, onRegisterSource
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight">插件</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             导入本地 JS 插件，在当前实例中启停。{activeInstance ? `当前实例：${activeInstance.name}` : ''}
           </p>
         </div>
-        <Button onClick={() => fileRef.current?.click()}>
+        <Button onClick={() => fileRef.current?.click()} className="w-full shrink-0 sm:w-auto">
           <Upload className="size-4" /> 导入插件
         </Button>
         <input
@@ -179,14 +179,11 @@ export function PluginsView({ api, activeInstance, gameRunning, onRegisterSource
         </TabsList>
 
         <TabsContent value="installed" className="space-y-4">
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">
-              导入本地 JS 插件，在当前实例中启停。{gameRunning && <span className="text-primary">游戏运行中，切换会热插拔生效。</span>}
+          {gameRunning && (
+            <p className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-primary">
+              游戏运行中，切换插件会通过 CraftAPI 热插拔生效。
             </p>
-            <Button size="sm" onClick={() => fileRef.current?.click()}>
-              <Upload className="size-4" /> 导入插件
-            </Button>
-          </div>
+          )}
           {api.state.plugins.length === 0 ? (
             <Card className="border-dashed">
               <CardContent className="flex flex-col items-center gap-3 p-12 text-center">
