@@ -1,7 +1,7 @@
-import { Boxes, Folder, Info, Layers, Puzzle, Settings, Wrench } from 'lucide-react';
+import { Boxes, Folder, Info, Layers, Newspaper, Puzzle, Settings, Wrench } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export type ViewKey = 'library' | 'instances' | 'plugins' | 'dev' | 'settings';
+export type ViewKey = 'library' | 'updates' | 'instances' | 'plugins' | 'dev' | 'settings';
 
 interface SidebarProps {
   view: ViewKey;
@@ -10,6 +10,7 @@ interface SidebarProps {
 
 const NAV: { key: ViewKey; label: string; icon: typeof Layers }[] = [
   { key: 'library', label: '游戏库', icon: Layers },
+  { key: 'updates', label: '内容更新', icon: Newspaper },
   { key: 'instances', label: '实例', icon: Folder },
   { key: 'plugins', label: '插件', icon: Puzzle },
   { key: 'dev', label: '开发者', icon: Wrench },

@@ -184,7 +184,7 @@ interface InstanceDialogProps {
 function InstanceDialog({ instance, presetVersionId, onClose, onSave }: InstanceDialogProps) {
   const isNew = instance === null;
   const [name, setName] = useState(instance?.name ?? '新世界');
-  const [versionId, setVersionId] = useState(instance?.versionId ?? presetVersionId ?? 'v1');
+  const [versionId, setVersionId] = useState(instance?.versionId ?? presetVersionId ?? '2.0.0');
   const [mode, setMode] = useState<Instance['mode']>(instance?.mode ?? 'survival');
   const [seedText, setSeedText] = useState(instance?.seed != null ? String(instance.seed) : '');
   const [flags, setFlags] = useState<LaunchFlags>(instance?.flags ?? {

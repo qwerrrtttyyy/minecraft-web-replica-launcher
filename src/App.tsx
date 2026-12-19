@@ -8,6 +8,7 @@ import { InstancesView } from '@/components/views/InstancesView';
 import { LibraryView } from '@/components/views/LibraryView';
 import { PluginsView } from '@/components/views/PluginsView';
 import { SettingsView } from '@/components/views/SettingsView';
+import { UpdatesView } from '@/components/views/UpdatesView';
 import { Button } from '@/components/ui/button';
 import { useLauncher } from '@/hooks/useLauncher';
 import { getAsset } from '@/lib/storage';
@@ -144,7 +145,10 @@ export default function App() {
         />
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-            {view === 'library' && <LibraryView onUseVersion={handleUseVersion} />}
+            {view === 'library' && (
+              <LibraryView onUseVersion={handleUseVersion} onOpenUpdates={() => setView('updates')} />
+            )}
+            {view === 'updates' && <UpdatesView onUseVersion={handleUseVersion} />}
             {view === 'instances' && (
               <InstancesView
                 api={api}
